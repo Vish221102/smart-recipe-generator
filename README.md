@@ -1,5 +1,7 @@
 # Culinary AI
 
+Live link: https://bright-caramel-fa6a9a.netlify.app/
+
 A React + Vite recipe generator deployed on Netlify. Recipe text generation and image-based dish recognition are handled by a Netlify Function so the Gemini API key is never shipped to the browser.
 
 ## Required environment variable
