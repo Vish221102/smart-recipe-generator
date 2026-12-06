@@ -1,0 +1,41 @@
+/* Small app-specific styles; the utility classes remain provided by Tailwind CDN. */
+html, body, #root {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  background: #f9fafb;
+}
+
+.hero-bg {
+  background: linear-gradient(135deg, #14532d 0%, #166534 48%, #365314 100%);
+}
+
+.loader {
+  border-top-color: #16a34a;
+  animation: culinary-spin 0.9s linear infinite;
+}
+
+@keyframes culinary-spin {
+  to { transform: rotate(360deg); }
+}
+
+.fade-in {
+  animation: culinary-fade-in 220ms ease-out both;
+}
+
+@keyframes culinary-fade-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.error-toast {
+  animation: culinary-toast-in 180ms ease-out both;
+}
+
+@keyframes culinary-toast-in {
+  from { opacity: 0; transform: translateY(-8px); }
+  to { opacity: 1; transform: translateY(0); }
+}

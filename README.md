@@ -1,31 +1,33 @@
-Live Application: https://bright-caramel-fa6a9a.netlify.app/
+# Culinary AI
 
-Culinary AI is a sophisticated,AI-powered recipe generation application built with a modern React frontend.It allows users to discover recipes by listing ingredients,describing dietary goals,or uploading a photo of a dish.
+A React + Vite recipe generator deployed on Netlify. Recipe text generation and image-based dish recognition are handled by a Netlify Function so the Gemini API key is never shipped to the browser.
 
-Core Features
-Advanced AI Integration:Leverages the Google Gemini API for both text-based recipe generation and image recognition,providing creative and contextually relevant results.
+## Required environment variable
 
-Dual Input Methods:
+In Netlify, open **Site configuration → Environment variables** and add:
 
-1)Text-Based Search:Users can input ingredients and natural language goals(e.g., "high-protein, low-carb meal") to get tailored recipe suggestions.
+- `GEMINI_API_KEY`: a newly generated Gemini API key.
 
-2)Image Recognition: Users can upload a photo of a dish.The application uses the Gemini Vision model to identify the food and then generates relevant recipes.
+Do not put the real key in `src/`, `index.html`, or any committed `.env` file. The key previously embedded in the app should be revoked in Google AI Studio.
 
-Robust Error Handling:The application is architected to gracefully handle invalid or off-topic inputs.Strict AI prompting ensures that non-food images(e.g., a car) or irrelevant text prompts (e.g., "book a ticket") result in an error message rather than a crash or irrelevant output.
+## Deploy to Netlify
 
-Persistent Favorites System:A robust "Favorites" feature allows users to save recipes.Data is stored in the browser's local storage,providing a seamless and persistent experience across sessions without requiring a user login.
+The included `netlify.toml` configures:
 
-Dynamic Nutritional Information:Recipe cards and detail pages are dynamically populated with key nutritional data fetched from the AI,including calories,protein,and fats.
+- Build command: `npm run build`
+- Publish directory: `dist`
+- Functions directory: `netlify/functions`
 
-Modern & Responsive UI:Built with a professional React architecture and styled with Tailwind CSS for a clean, intuitive, and mobile-first user interface that works on any device.
+Push the updated project to the Git repository connected to Netlify. Add `GEMINI_API_KEY` in Netlify before triggering the deploy.
 
-Technical Architecture
-Frontend Framework:React (Vite) for a fast,modern,and component-based development experience.
+## Local development
 
-Styling:Tailwind CSS for a utility-first,responsive,and highly maintainable design system.
+Install dependencies with `npm install`. For the Netlify Function to run locally, use the Netlify CLI:
 
-AI Engine:Google Gemini API for all language and vision-based tasks.The application uses a single, robust API call per search to fetch and validate complete recipe data, ensuring a reliable user experience.
+```bash
+npx netlify dev
+```
 
-State Management:Core React Hooks (useState, useEffect) are used for efficient and predictable state management across the application.
+Set `GEMINI_API_KEY` in your local environment before running the command. For example, create a local `.env` file (it is ignored by Git) and add `GEMINI_API_KEY=your-new-key`.
 
-Deployment:Hosted on Netlify via a continuous deployment pipeline from a Git repository,demonstrating modern DevOps practices.
+The frontend calls `/.netlify/functions/recipes` for both text and image requests. Running only `npm run dev` starts Vite without the Netlify Function, so API generation will not work through that server by itself.
