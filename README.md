@@ -4,9 +4,9 @@ A React + Vite recipe generator deployed on Netlify. Recipe text generation and 
 
 ## Required environment variable
 
-In Netlify, open **Site configuration → Environment variables** and add:
+In Netlify, open Site configuration → Environment variables and add:
 
-- `GEMINI_API_KEY`: a newly generated Gemini API key.
+ `GEMINI_API_KEY`: a newly generated Gemini API key.
 
 Do not put the real key in `src/`, `index.html`, or any committed `.env` file. The key previously embedded in the app should be revoked in Google AI Studio.
 
