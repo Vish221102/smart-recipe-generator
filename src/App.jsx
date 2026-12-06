@@ -1,21 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { initializeApp } from "firebase/app";
-import { getAuth } from "firebase/auth";
-import { getFirestore } from "firebase/firestore";
-import { ChefHat, UserCircle, Sparkles, Camera, ArrowLeft, Clock, Flame, Star, X, CheckCircle, AlertCircle, Heart } from 'lucide-react';
-
-const firebaseConfig = {
-    apiKey: "AIzaSyBH6kq7Umb8WqMCpRUgEfMRjK38PADhO4Q",
-    authDomain: "recipe-generator-e89b5.firebaseapp.com",
-    projectId: "recipe-generator-e89b5",
-    storageBucket: "recipe-generator-e89b5.appspot.com",
-    messagingSenderId: "949774327533",
-    appId: "1:949774327533:web:879e56613352ebfe7136e4"
-};
-
-const firebaseApp = initializeApp(firebaseConfig);
-const auth = getAuth(firebaseApp);
-const db = getFirestore(firebaseApp);
+import { ChefHat, Sparkles, Camera, ArrowLeft, X, CheckCircle, AlertCircle, Heart } from './Icons.jsx';
 
 // --- Local Storage Favorites Functions ---
 const loadFavoritesFromStorage = () => {
@@ -68,38 +52,53 @@ export default function App() {
             setView('results');
         } catch (error) {
             console.error("Error generating recipes:", error);
-            showError("An error occurred while generating recipes.");
+            showError(error.message || "An error occurred while generating recipes.");
             setView('initial');
         }
     };
-    
+
     const handleImageUpload = async (file) => {
+        if (!file) return;
+        if (!file.type.startsWith('image/')) {
+            showError("Please choose an image file.");
+            return;
+        }
+
         setView('loading');
         setLoadingMessage('Identifying your dish...');
-        
-        const reader = new FileReader();
-        reader.onloadend = async () => {
-            const base64Data = reader.result.split(',')[1];
-            try {
-                const dishName = await getDishFromImage(base64Data);
-                if (!dishName || dishName === "NOT_FOOD") {
-                    showError("Could not identify a food dish from the image.");
-                    setView('initial'); return;
-                }
-                const fetchedRecipes = await getAIRecipes(dishName, "provide the classic recipe, plus 4 popular variations.");
-                 if (!fetchedRecipes || fetchedRecipes.length === 0) {
-                    showError(`Could not find recipes for "${dishName}".`);
-                    setView('initial'); return;
-                }
-                setRecipes(fetchedRecipes);
-                setView('results');
-            } catch (error) {
-                console.error("Error in image processing flow:", error);
-                showError("An error occurred processing the image.");
+
+        try {
+            const dataUrl = await readFileAsDataURL(file);
+            const [metadata, base64Data] = dataUrl.split(',');
+            if (!base64Data) throw new Error("The selected image could not be read.");
+
+            const mimeType = file.type || metadata.match(/^data:(.*?);base64$/)?.[1] || 'image/jpeg';
+            const dishName = await getDishFromImage(base64Data, mimeType);
+
+            if (!dishName || dishName.trim().toUpperCase() === "NOT_FOOD") {
+                showError("Could not identify a food dish from the image.");
                 setView('initial');
+                return;
             }
-        };
-        reader.readAsDataURL(file);
+
+            const fetchedRecipes = await getAIRecipes(
+                dishName,
+                "Provide the classic recipe, plus 4 popular variations."
+            );
+
+            if (!fetchedRecipes || fetchedRecipes.length === 0) {
+                showError(`Could not find recipes for "${dishName}".`);
+                setView('initial');
+                return;
+            }
+
+            setRecipes(fetchedRecipes);
+            setView('results');
+        } catch (error) {
+            console.error("Error in image processing flow:", error);
+            showError(error.message || "An error occurred processing the image.");
+            setView('initial');
+        }
     };
 
     const handleSelectRecipe = (recipe) => {
@@ -325,7 +324,13 @@ const RecipeDetailView = ({ recipe, onBack, isFavorited, onToggleFavorite }) => 
                 <div>
                     <h3 className="text-2xl font-semibold mb-4">Ingredients</h3>
                     <ul className="list-disc list-inside space-y-2">
-                        {Array.isArray(recipe.ingredients) ? recipe.ingredients.map((ing, i) => <li key={i} dangerouslySetInnerHTML={{ __html: typeof ing === 'object' ? `<strong>${ing.quantity || ''}</strong> ${ing.item}`: ing }}></li>) : <li>No ingredients.</li>}
+                        {Array.isArray(recipe.ingredients) ? recipe.ingredients.map((ing, i) => (
+                            <li key={i}>
+                                {typeof ing === 'string' ? ing : (
+                                    <><strong>{ing?.quantity || ''}</strong>{ing?.item ? ` ${ing.item}` : ''}</>
+                                )}
+                            </li>
+                        )) : <li>No ingredients.</li>}
                     </ul>
                 </div>
                  <div>
@@ -340,35 +345,43 @@ const RecipeDetailView = ({ recipe, onBack, isFavorited, onToggleFavorite }) => 
 };
 
 // --- API & Utility Functions ---
-const GEMINI_API_KEY = "AIzaSyDGnQF39Rd4lVnI-UyTCyOCQG2CnoirROo";
-const API_URL = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-05-20:generateContent?key=${GEMINI_API_KEY}`;
+async function callRecipeFunction(payload) {
+    const response = await fetch('/.netlify/functions/recipes', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+    });
 
-async function getAIRecipes(ingredients, fullPrompt) {
-    const prompt = `You are a recipe generation assistant. Your ONLY function is to provide recipes. If the user's request is not about food (e.g., '1 kilometer', 'book a ticket'), return an empty JSON array []. Otherwise, based on these ingredients: "${ingredients}", and these goals: "${fullPrompt}", generate up to 5 common and popular recipes. Return as a valid JSON array. Each recipe object MUST include ALL of the following fields: title, description, difficulty, time, servings, budget, nutrition (as an object with calories, protein, carbs, and fats), ingredients (as an array of objects with quantity and item), and instructions (as an array of strings).`;
-    
-    const payload = { contents: [{ parts: [{ text: prompt }] }], generationConfig: { responseMimeType: "application/json" } };
-    const response = await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
-    if (!response.ok) throw new Error(`API call failed with status: ${response.status}`);
-    
-    const result = await response.json();
-    const jsonText = result.candidates?.[0]?.content?.parts?.[0]?.text;
-
-    try {
-        const parsed = JSON.parse(jsonText);
-        if (!Array.isArray(parsed)) return [];
-        return parsed.filter(r => r && typeof r === 'object' && r.title && Array.isArray(r.instructions) && r.instructions.length > 0);
-    } catch (e) {
-        console.error("Failed to parse JSON response:", jsonText);
-        return null;
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+        throw new Error(data.error || `Recipe service failed (${response.status}).`);
     }
+    return data;
 }
 
-async function getDishFromImage(base64Data) {
-    const payload = {
-        contents: [{ parts: [{ text: "You are a food identification assistant. Is this an image of food? If yes, respond with ONLY the name of the dish. If no, or if you are unsure, you MUST respond with the single word 'NOT_FOOD'." }, { inlineData: { mimeType: "image/jpeg", data: base64Data } }] }]
-    };
-   const response = await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
-    if (!response.ok) throw new Error(`API call failed: ${response.status}`);
-    const result = await response.json();
-    return result.candidates?.[0]?.content?.parts?.[0]?.text.trim();
+async function getAIRecipes(ingredients, goals) {
+    const data = await callRecipeFunction({
+        action: 'generate',
+        ingredients,
+        goals,
+    });
+    return Array.isArray(data.recipes) ? data.recipes : [];
+}
+
+async function getDishFromImage(base64Data, mimeType) {
+    const data = await callRecipeFunction({
+        action: 'identify',
+        imageData: base64Data,
+        mimeType,
+    });
+    return data.dishName || '';
+}
+
+function readFileAsDataURL(file) {
+    return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || ''));
+        reader.onerror = () => reject(new Error('Could not read the selected image.'));
+        reader.readAsDataURL(file);
+    });
 }
